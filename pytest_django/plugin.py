@@ -476,6 +476,11 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     items.sort(key=get_order_number)
 
 
+def pytest_unconfigure(config: pytest.Config) -> None:
+    blocking_manager = config.stash[blocking_manager_key]
+    blocking_manager.unblock()
+
+
 @pytest.fixture(autouse=True, scope="session")
 def django_test_environment(request: pytest.FixtureRequest) -> Generator[None, None, None]:
     """Setup Django's test environment for the testing session.
@@ -553,12 +558,21 @@ def _django_setup_unittest(
     def non_debugging_runtest(self) -> None:
         self._testcase(result=self)
 
+    from django.test import SimpleTestCase
+
+    assert issubclass(request.cls, SimpleTestCase)  # Guarded by 'is_django_unittest'
     try:
         TestCaseFunction.runtest = non_debugging_runtest  # type: ignore[method-assign]
 
-        request.getfixturevalue("django_db_setup")
+        # Don't set up the DB if the unittest does not require DB.
+        # The `databases` propery seems like the best indicator for that.
+        if request.cls.databases:
+            request.getfixturevalue("django_db_setup")
+            db_unblock = django_db_blocker.unblock()
+        else:
+            db_unblock = contextlib.nullcontext()
 
-        with django_db_blocker.unblock():
+        with db_unblock:
             yield
     finally:
         TestCaseFunction.runtest = original_runtest  # type: ignore[method-assign]
@@ -608,7 +622,7 @@ def django_mail_dnsname() -> str:
 @pytest.fixture(autouse=True)
 def _django_set_urlconf(request: pytest.FixtureRequest) -> Generator[None, None, None]:
     """Apply the @pytest.mark.urls marker, internal to pytest-django."""
-    marker = request.node.get_closest_marker("urls")
+    marker: pytest.Mark | None = request.node.get_closest_marker("urls")
     if marker:
         skip_if_no_django()
         import django.conf
@@ -631,7 +645,7 @@ def _django_set_urlconf(request: pytest.FixtureRequest) -> Generator[None, None,
 
 
 @pytest.fixture(autouse=True, scope="session")
-def _fail_for_invalid_template_variable():
+def _fail_for_invalid_template_variable() -> Generator[None, None, None]:
     """Fixture that fails for invalid variables in templates.
 
     This fixture will fail each test that uses django template rendering
@@ -661,13 +675,11 @@ def _fail_for_invalid_template_variable():
 
             # Try to use topmost `self.origin` first (Django 1.9+, and with
             # TEMPLATE_DEBUG)..
-            for f in stack[2:]:
-                func = f[3]
-                if func == "render":
-                    frame = f[0]
+            for frame_info in stack[2:]:
+                if frame_info.function == "render":
                     origin: str | None
                     try:
-                        origin = frame.f_locals["self"].origin
+                        origin = frame_info.frame.f_locals["self"].origin
                     except (AttributeError, KeyError):
                         origin = None
                     if origin is not None:
@@ -677,16 +689,10 @@ def _fail_for_invalid_template_variable():
 
             # finding the ``render`` needle in the stack
             frameinfo = reduce(
-                lambda x, y: y[3] == "render" and "base.py" in y[1] and y or x, stack
+                lambda x, y: y if y.function == "render" and "base.py" in y.filename else x, stack
             )
-            # assert 0, stack
-            frame = frameinfo[0]
-            # finding only the frame locals in all frame members
-            f_locals = reduce(
-                lambda x, y: y[0] == "f_locals" and y or x, inspect.getmembers(frame)
-            )[1]
             # ``django.template.base.Template``
-            template = f_locals["self"]
+            template = frameinfo.frame.f_locals["self"]
             if isinstance(template, Template):
                 name: str = template.name
                 return name
@@ -835,7 +841,7 @@ class DjangoDbBlocker:
 blocking_manager_key = pytest.StashKey[DjangoDbBlocker]()
 
 
-def validate_urls(marker) -> list[str]:
+def validate_urls(marker: pytest.Mark) -> list[str]:
     """Validate the urls marker.
 
     It checks the signature and creates the `urls` attribute on the
