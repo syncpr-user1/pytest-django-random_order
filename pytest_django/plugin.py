@@ -3,6 +3,7 @@
 This plugin handles creating and destroying the test environment and
 test database and provides some useful text fixtures.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -578,6 +579,7 @@ def mailoutbox(
     django_mail_patch_dns: None,
     _dj_autoclear_mailbox: None,
 ) -> list[django.core.mail.EmailMessage] | None:
+    """A clean email outbox to which Django-generated emails are sent."""
     if not django_settings_is_configured():
         return None
 
@@ -591,6 +593,7 @@ def django_mail_patch_dns(
     monkeypatch: pytest.MonkeyPatch,
     django_mail_dnsname: str,
 ) -> None:
+    """Patch the server dns name used in email messages."""
     from django.core import mail
 
     monkeypatch.setattr(mail.message, "DNS_NAME", django_mail_dnsname)
@@ -598,6 +601,7 @@ def django_mail_patch_dns(
 
 @pytest.fixture()
 def django_mail_dnsname() -> str:
+    """Return server dns name for using in email messages."""
     return "fake-tests.example.com"
 
 
@@ -644,8 +648,9 @@ def _fail_for_invalid_template_variable():
     class InvalidVarException:
         """Custom handler for invalid strings in templates."""
 
-        def __init__(self) -> None:
+        def __init__(self, *, origin_value: str) -> None:
             self.fail = True
+            self.origin_value = origin_value
 
         def __contains__(self, key: str) -> bool:
             return key == "%s"
@@ -696,7 +701,7 @@ def _fail_for_invalid_template_variable():
             if self.fail:
                 pytest.fail(msg)
             else:
-                return msg
+                return self.origin_value
 
     with pytest.MonkeyPatch.context() as mp:
         if (
@@ -709,7 +714,11 @@ def _fail_for_invalid_template_variable():
                 mp.setitem(
                     dj_settings.TEMPLATES[0]["OPTIONS"],
                     "string_if_invalid",
-                    InvalidVarException(),
+                    InvalidVarException(
+                        origin_value=dj_settings.TEMPLATES[0]["OPTIONS"].get(
+                            "string_if_invalid", ""
+                        )
+                    ),
                 )
         yield
 
