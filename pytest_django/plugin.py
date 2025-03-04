@@ -362,7 +362,7 @@ def pytest_load_initial_conftests(
 
 @pytest.hookimpl(trylast=True)
 def pytest_configure(config: pytest.Config) -> None:
-    if config.getoption("version", None) is not None or config.getoption("help", False):
+    if config.getoption("version", 0) > 0 or config.getoption("help", False):
         return
 
     # Normally Django is set up in `pytest_load_initial_conftests`, but we also

@@ -1,6 +1,22 @@
 Changelog
 =========
 
+v4.8.0 (2024-01-30)
+-------------------
+
+Improvements
+^^^^^^^^^^^^
+
+* Added ``pytest_django.asserts.assertMessages()`` to mimic the behaviour of the
+  :meth:`~django.contrib.messages.test.MessagesTestMixin.assertMessages` method
+  for Django versions >= 5.0.
+
+Bugfixes
+^^^^^^^^
+
+* Fix `--help`/`--version` crash in a partially configured app.
+
+
 v4.7.0 (2023-11-08)
 -------------------
 
