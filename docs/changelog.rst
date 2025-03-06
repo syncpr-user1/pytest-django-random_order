@@ -1,51 +1,6 @@
 Changelog
 =========
 
-v4.9.0 (2024-09-02)
--------------------
-
-Compatibility
-^^^^^^^^^^^^^
-
-* Added official support for Django 5.1.
-* Dropped support for Django 3.2 and 4.1.
-
-Improvements
-^^^^^^^^^^^^
-
-* Respect the ``string_if_invalid`` template setting when
-  ``--fail-on-template-vars`` is active and
-  :func:`@pytest.mark.ignore_template_errors <pytest.mark.ignore_template_errors>`
-  is used.
-
-* Avoid running database migrations for :class:`~django.test.SimpleTestCase`
-  unittest tests.
-
-* Added docstrings to public fixtures.
-
-Bugfixes
-^^^^^^^^
-
-* Fix type hints for ``pytest_django.asserts.assertFormError()`` and
-  ``pytest_django.asserts.assertForSetError()``.
-
-
-v4.8.0 (2024-01-30)
--------------------
-
-Improvements
-^^^^^^^^^^^^
-
-* Added ``pytest_django.asserts.assertMessages()`` to mimic the behaviour of the
-  :meth:`~django.contrib.messages.test.MessagesTestMixin.assertMessages` method
-  for Django versions >= 5.0.
-
-Bugfixes
-^^^^^^^^
-
-* Fix `--help`/`--version` crash in a partially configured app.
-
-
 v4.7.0 (2023-11-08)
 -------------------
 
@@ -88,7 +43,7 @@ Compatibility
 
 * Drop support for Python version 3.5, 3.6 & 3.7.
 
-* Drop official support for Django 4.0 and 2.2
+* Drop official support for Django 4.0.
 
 * Drop support for pytest < 7.
 
