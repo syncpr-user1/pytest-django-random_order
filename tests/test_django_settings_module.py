@@ -389,13 +389,12 @@ def test_django_debug_mode_keep(
             settings.configure(
                 SECRET_KEY='set from pytest_configure',
                 DEBUG={settings_debug},
-                DATABASES={
-                    {
-                        'default': {{
-                            'ENGINE': 'django.db.backends.sqlite3',
-                            'NAME': ':memory:'}}
-                    }
-                },
+                DATABASES={{
+                    'default': {{
+                        'ENGINE': 'django.db.backends.sqlite3',
+                        'NAME': ':memory:',
+                    }},
+                }},
                 INSTALLED_APPS=[
                     'django.contrib.auth',
                     'django.contrib.contenttypes',
